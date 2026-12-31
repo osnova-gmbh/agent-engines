@@ -46,14 +46,17 @@ def _shim_target(path: pathlib.Path) -> str:
             raise RuntimeError(error)
         parts = targets.pop().split("/")
         root = path.resolve(strict=True).parent
+        allowed = [root]
         if parts[:2] == ["..", "global"] and root.name.lower() == "bin":
-            root = root.parent / "global"
+            pnpm_home = root.parent
+            root = pnpm_home / "global"
+            allowed = [root, pnpm_home / "store"]  # pnpm v11 links packages into the sibling store
             parts = parts[2:]
         if not parts or any(not part or part.endswith((".", " ")) for part in parts):
             raise RuntimeError(error)
         target = root.joinpath(*parts).resolve(strict=True)
         if (
-            not target.is_relative_to(root)
+            not any(target.is_relative_to(base) for base in allowed)
             or not target.is_file()
             or target.suffix.lower() not in (".js", ".cjs", ".mjs")
         ):

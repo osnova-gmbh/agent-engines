@@ -115,6 +115,37 @@ def test_shim(tmp_path, launcher, relative):
     assert pi.ENGINE.program(host) == [sys.executable, str(target)]
 
 
+def _pnpm_layout(tmp_path, destination):
+    """pnpm_home/bin/pi.CMD -> global/v11/node_modules/pkg (a symlink to `destination`) -> cli.js."""
+    (tmp_path / "bin").mkdir()
+    package = tmp_path / "global" / "v11" / "node_modules" / "pkg"
+    package.parent.mkdir(parents=True)
+    (destination / "dist").mkdir(parents=True)
+    (destination / "dist" / "cli.js").touch()
+    try:
+        package.symlink_to(destination, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks unavailable")
+    shim = tmp_path / "bin" / "pi.CMD"
+    shim.write_text('node "%~dp0\\..\\global\\v11\\node_modules\\pkg\\dist\\cli.js" %*', encoding="utf-8")
+    return shim, destination / "dist" / "cli.js"
+
+
+def test_pnpm_store_symlink(tmp_path):
+    shim, target = _pnpm_layout(tmp_path, tmp_path / "store" / "v11" / "links" / "pkg")
+    host = LocalHost({"PI_PROGRAM": str(shim)})
+    host.which = lambda program: sys.executable
+    assert pi.ENGINE.program(host) == [sys.executable, str(target.resolve())]
+
+
+def test_pnpm_symlink_escape_refused(tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    shim, _ = _pnpm_layout(home, tmp_path / "elsewhere" / "pkg")
+    with pytest.raises(RuntimeError, match="unsafe"):
+        pi.ENGINE.program(ScriptHost({"PI_PROGRAM": str(shim)}))
+
+
 @pytest.mark.parametrize(
     "line",
     [
