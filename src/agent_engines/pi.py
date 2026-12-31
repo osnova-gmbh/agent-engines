@@ -4,18 +4,61 @@ PI_PROGRAM (or BOARD_PI) in the host's environment (Pi's cli.js, started with no
 
 from __future__ import annotations
 
-import json
 import pathlib
-from typing import Any
+import re
 
-from . import limits as recognise
-from . import wording
+from . import oneshot, wording
 from .caps import CAPS
 from .host import AskResult, Completed, Host, Invocation, LocalHost, SessionSpec, ask
 from .oneshot import PI_READ_TOOLS, add_structured, checked, message, thinking
 
 SIGNATURES = wording.SIGNATURES["pi"]  # the provider's limit wording (wording.py)
 PROGRAM_ENV = ("PI_PROGRAM", "BOARD_PI")  # the environment variables that may name Pi's program, in this order
+
+
+# npm's cmd-shim ends with an optional scope teardown before the node invocation.
+_SHIM = re.compile(
+    r'(?:endlocal\s*&\s*goto\s+#_undefined_#\s+2>nul\s*\|\|\s*title\s+%comspec%\s*&\s*)?'
+    r'@?(?:node(?:\.exe)?|"%_prog%"|"%~dp0[\\/]node\.exe")\s+'
+    r'"(?:%~dp0|%dp0%)[\\/]?([a-z0-9_@.+ /\\-]+\.(?:mjs|cjs|js))"\s+%\*',
+    re.I,
+)
+
+
+def _shim_target(path: pathlib.Path) -> str:
+    """Read the launcher as data. Only pnpm's sibling global store may leave the shim directory."""
+    error = "unsafe or missing Pi .cmd/.bat JavaScript target"
+    try:
+        with path.open("rb") as stream:
+            data = stream.read(65537)
+        if len(data) > 65536:
+            raise RuntimeError(error)
+        targets = set()
+        for line in data.decode("utf-8-sig").splitlines():
+            match = _SHIM.fullmatch(line.strip())
+            if match:
+                targets.add(match[1].replace("\\", "/"))
+            elif "%*" in line:
+                raise RuntimeError(error)
+        if len(targets) != 1:
+            raise RuntimeError(error)
+        parts = targets.pop().split("/")
+        root = path.resolve(strict=True).parent
+        if parts[:2] == ["..", "global"] and root.name.lower() == "bin":
+            root = root.parent / "global"
+            parts = parts[2:]
+        if not parts or any(not part or part.endswith((".", " ")) for part in parts):
+            raise RuntimeError(error)
+        target = root.joinpath(*parts).resolve(strict=True)
+        if (
+            not target.is_relative_to(root)
+            or not target.is_file()
+            or target.suffix.lower() not in (".js", ".cjs", ".mjs")
+        ):
+            raise RuntimeError(error)
+        return str(target)
+    except (OSError, UnicodeError) as exc:
+        raise RuntimeError(error) from exc
 
 
 class Pi:
@@ -28,6 +71,8 @@ class Pi:
         raw = raw or host.which("pi")
         if not raw:
             raise RuntimeError("pi was not found on this PC")
+        if pathlib.Path(raw).suffix.lower() in (".cmd", ".bat"):
+            raw = _shim_target(pathlib.Path(raw))
         if pathlib.Path(raw).suffix.lower() in (".js", ".cjs", ".mjs"):
             node = host.which("node")
             if not node:
@@ -63,34 +108,7 @@ class Pi:
     def reply(self, spec: SessionSpec, done: Completed) -> AskResult:
         """The reply from `pi -p --mode json`: the last assistant message's text, the run's cost, and a model error
         (stopReason "error") as the error, read as a usage limit or an account notice when it is one."""
-        final, cost = "", 0.0
-        info: dict[str, Any] = {}
-        for line in (done.stdout or "").splitlines():
-            try:
-                ev = json.loads(line)
-            except ValueError:
-                continue
-            m = ev.get("message") if isinstance(ev, dict) and ev.get("type") == "message_end" else None
-            if not isinstance(m, dict) or m.get("role") != "assistant":
-                continue
-            c = ((m.get("usage") or {}).get("cost") or {}).get("total")
-            if isinstance(c, (int, float)):
-                cost += float(c)
-            if m.get("stopReason") == "error":
-                final, info["error"] = "", str(m.get("errorMessage") or "pi model error")[:300]
-                continue
-            text = "".join(
-                p.get("text") or "" for p in m.get("content") or [] if isinstance(p, dict) and p.get("type") == "text"
-            )
-            if text.strip():
-                final = text.strip()
-        if cost:
-            info["cost_usd"] = round(cost, 8)
-        sig = recognise.classify("pi", info.get("error")) if info.get("error") else {}
-        if sig.get("kind") in ("limit", "quota"):
-            info["usage_limit"], info["error"] = sig.get("when") or "unknown time", "usage limit"
-        elif sig:
-            info["account"] = sig["kind"]
+        final, info = oneshot.reply(done.stdout)
         if not final and not info.get("error"):
             info["error"] = f"pi exited with code {done.returncode}" if done.returncode else "pi gave no answer"
         if final:

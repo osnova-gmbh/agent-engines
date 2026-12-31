@@ -639,6 +639,22 @@ def run_stream(args: argparse.Namespace) -> int:
     return 0
 
 
+def schema_value(schema: dict[str, Any]) -> Any:
+    """A stable example for the fixture's small JSON Schema subset."""
+    if "const" in schema:
+        return schema["const"]
+    if schema.get("enum"):
+        return schema["enum"][0]
+    kind = schema.get("type")
+    if kind == "object" or (kind is None and ("properties" in schema or "required" in schema)):
+        properties = schema.get("properties", {})
+        keys = sorted(set(properties).union(schema.get("required", [])))
+        return {key: schema_value(properties.get(key, {})) for key in keys}
+    if kind == "array":
+        return [schema_value(schema["items"])] if isinstance(schema.get("items"), dict) else []
+    return {"boolean": True, "integer": 1, "number": 1.5, "string": "fixture"}.get(kind)
+
+
 def run_ask(args: argparse.Namespace) -> int:
     delay_ms = args.decider_delay_ms
     if delay_ms > 0:
@@ -646,7 +662,10 @@ def run_ask(args: argparse.Namespace) -> int:
     raw = sys.stdin.read()
     extracted = _extract_user_text(raw.strip()) if raw.strip().startswith("{") else None
     prompt = extracted if extracted is not None else raw
-    answer = decide_prompt(prompt, mode=args.decision, summary=args.summary)
+    if args.json_schema is not None:
+        answer = json.dumps(schema_value(json.loads(args.json_schema)), sort_keys=True)
+    else:
+        answer = decide_prompt(prompt, mode=args.decision, summary=args.summary)
     if args.output_format == "stream-json":
         emit_json(
             {
@@ -678,6 +697,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--chunk-delay-ms", type=int, default=0)
     p.add_argument("--state-dir", default="")
     p.add_argument("--mode", default="default")
+    p.add_argument("--json-schema")
     p.add_argument("--ask", action="store_true", help="One-shot deterministic decider/summary mode.")
     p.add_argument("--summary", action="store_true", help="Emit deterministic JSON summary note in --ask mode.")
     p.add_argument("--decision", default=os.environ.get("BOARD_FIXTURE_DECISION", "auto"))

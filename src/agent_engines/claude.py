@@ -11,7 +11,7 @@ from . import limits as recognise
 from . import wording
 from .caps import CAPS
 from .host import AskResult, Completed, Host, Invocation, LocalHost, SessionSpec, ask
-from .oneshot import ENGINE_READ_TOOLS, add_structured, checked
+from .oneshot import ENGINE_READ_TOOLS, add_structured, add_usage, checked
 
 SIGNATURES = wording.SIGNATURES["claude"]  # what an account that stops Claude says (wording.py)
 
@@ -100,15 +100,23 @@ class Claude:
         if not isinstance(out, dict):
             out = {}
         said = str(out.get("result") or "")
-        final = "" if out.get("is_error") else said.strip()
+        failed = bool(done.returncode or out.get("is_error"))
+        errors = out.get("errors")
+        if isinstance(errors, list):
+            errors = " ".join(str(item) for item in errors if item)
+        detail = said.strip() or str(errors or "").strip() or (done.stderr or "").strip()
+        if not detail and not out:
+            detail = (done.stdout or "").strip()
+        final = "" if failed else said.strip()
         info: dict[str, Any] = {}
+        add_usage(info, out.get("usage"))
         if out.get("total_cost_usd") is not None:
             info["cost_usd"] = out["total_cost_usd"]
-        if spec.json_schema is not None and out.get("structured_output") is not None and not out.get("is_error"):
+        if spec.json_schema is not None and out.get("structured_output") is not None and not failed:
             info["structured_output"] = out["structured_output"]
             final = final or json.dumps(out["structured_output"], ensure_ascii=False)
         at_limit = (
-            recognise.notice(said)
+            recognise.notice(detail)
             or recognise.notice((done.stderr or "").strip()[-300:])
             or (recognise.notice((done.stdout or "").strip()[-300:]) if not out else "")
         )
@@ -117,17 +125,14 @@ class Claude:
             info.pop("structured_output", None)
         if not final:
             tail = (done.stdout or "")[-8000:] + "\n" + (done.stderr or "")[-8000:]
-            sig = recognise.classify("claude", said.strip() or (done.stderr or "").strip())
+            sig = recognise.classify("claude", detail)
             if at_limit or wording.SAYS_LIMIT.search(tail) or sig.get("kind") in ("limit", "quota"):
                 info["usage_limit"], info["error"] = at_limit or sig.get("when") or "unknown time", "usage limit"
             else:
                 if sig:
                     info["account"] = sig["kind"]
-                info["error"] = (
-                    f"claude exited with code {done.returncode}"
-                    if done.returncode
-                    else (said.strip()[:300] or "claude gave no answer")
-                )
+                fallback = f"claude exited with code {done.returncode}" if done.returncode else "claude gave no answer"
+                info["error"] = detail[:300] or fallback
         else:
             add_structured(info, final, spec.json_schema)
         return AskResult(final, info)

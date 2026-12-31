@@ -47,7 +47,9 @@ class FixtureAgent:
             "--decision",
             decision,
         ]
-        stdin = message(spec.prompt, spec.system_prompt, spec.json_schema)
+        if spec.json_schema is not None:
+            argv.extend(["--json-schema", json.dumps(spec.json_schema, sort_keys=True)])
+        stdin = message(spec.prompt, spec.system_prompt)
         return Invocation(argv, spec.cwd, stdin=stdin, timeout=spec.timeout)
 
     def reply(self, spec: SessionSpec, done: Completed) -> AskResult:
