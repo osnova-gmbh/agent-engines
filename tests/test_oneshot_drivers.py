@@ -436,7 +436,7 @@ class AntigravityGitMetadataGrants(Base):
         return p.resolve().as_posix()
 
     def test_a_crafted_git_file_opens_nothing_unrelated(self):
-        root = pathlib.Path(self.cwd)
+        root = pathlib.Path(self.cwd).resolve()  # Windows may hand out an 8.3 short temp path
         secret = root / "elsewhere" / "secret"
         secret.mkdir(parents=True)
         (secret / "HEAD").write_text("ref: refs/heads/x\n", encoding="utf-8")
@@ -450,7 +450,7 @@ class AntigravityGitMetadataGrants(Base):
         self.assertEqual(allow, [f"read_file({(work / '.git').as_posix()})"])
 
     def test_a_fake_worktree_folder_without_its_back_reference_opens_nothing(self):
-        root = pathlib.Path(self.cwd)
+        root = pathlib.Path(self.cwd).resolve()  # Windows may hand out an 8.3 short temp path
         other = root / "other-repo" / ".git" / "worktrees" / "wt"
         other.mkdir(parents=True)
         (other / "gitdir").write_text(str(root / "someone-else" / ".git"), encoding="utf-8")
@@ -460,7 +460,7 @@ class AntigravityGitMetadataGrants(Base):
         self.assertEqual(self.perms(work)["allow"], [f"read_file({(work / '.git').as_posix()})"])
 
     def test_a_worktree_whose_commondir_points_away_keeps_only_its_own_folder(self):
-        root = pathlib.Path(self.cwd)
+        root = pathlib.Path(self.cwd).resolve()  # Windows may hand out an 8.3 short temp path
         common = root / "repo" / ".git"
         wt_dir = common / "worktrees" / "wt"
         wt_dir.mkdir(parents=True)
@@ -480,7 +480,7 @@ class AntigravityGitMetadataGrants(Base):
     def test_a_real_git_worktree_and_a_submodule_layout_are_granted(self):
         import subprocess
 
-        root = pathlib.Path(self.cwd)
+        root = pathlib.Path(self.cwd).resolve()  # Windows may hand out an 8.3 short temp path
         repo = root / "repo"
         subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
         subprocess.run(
