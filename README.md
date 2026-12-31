@@ -3,9 +3,8 @@
 One contract for every agent CLI — Claude Code, Codex, Antigravity (`agy`) and Pi — with the pure helpers that read
 what those CLIs print, and a standalone one-shot driver for each of them.
 
-`agent-engines` is the engine layer shared by the Board orchestrator and `cogit.agent.sdk`: both drive the same CLIs
-through the same drivers, so each engine's command line, output format, usage/cost reading and limit wording are
-written down in exactly one place.
+`agent-engines` is a shared engine layer: every program that uses it drives the same CLIs through the same drivers, so
+each engine's command line, output format, usage/cost reading and limit wording are written down in exactly one place.
 
 - **Python 3.11+, standard library only.** `dependencies = []`; every module imports under `python -I` with nothing
   else installed.

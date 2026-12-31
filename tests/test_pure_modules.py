@@ -12,7 +12,7 @@ HERE = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE / "src"))
 sys.path.insert(0, str(HERE / "tests"))
 
-from agent_engines import antigravity, caps, claude, codex, events, gate, git, limits, pi, pricing, text, usage
+from agent_engines import antigravity, caps, claude, codex, events, fixture, gate, git, limits, pi, pricing, text, usage
 from agent_engines.host import SessionSpec
 from test_oneshot_drivers import FakeHost
 
@@ -74,7 +74,7 @@ class Prices(unittest.TestCase):
 class CommandLineFacts(unittest.TestCase):
     def test_every_drivers_command_line_names_its_engine_model_and_effort(self):
         spec = SessionSpec("q", str(HERE), model="m1", effort="medium")
-        for driver in (claude.ENGINE, codex.ENGINE, pi.ENGINE, antigravity.ENGINE):
+        for driver in (claude.ENGINE, codex.ENGINE, pi.ENGINE, antigravity.ENGINE, fixture.ENGINE):
             with self.subTest(driver=driver.caps.name):
                 facts = usage.facts_of(driver.invocation(spec, FakeHost()).argv)
                 self.assertEqual((facts["engine"], facts["model"], facts["effort"]), (driver.caps.name, "m1", "medium"))

@@ -90,9 +90,8 @@ class Claude:
         return Invocation(argv, spec.cwd, stdin=spec.prompt, env=decider_env(step=False), timeout=spec.timeout)
 
     def reply(self, spec: SessionSpec, done: Completed) -> AskResult:
-        """The reply from `claude -p --output-format json`: its result, its cost, its structured output, its
-        conversation id, and a usage limit or an account notice (a model the account refuses, a sign-in that no longer
-        holds) as the error."""
+        """The reply from `claude -p --output-format json`: its result, its cost, its structured output, and a usage
+        limit or an account notice (a model the account refuses, a sign-in that no longer holds) as the error."""
         try:
             out = json.loads((done.stdout or "").strip().splitlines()[-1])
         except (IndexError, ValueError):
