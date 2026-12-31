@@ -4,6 +4,8 @@ level, so the decision engine can read them without importing a driver."""
 import json
 from typing import Any
 
+from .pricing import count
+
 # the decision engine runs on Claude in -p mode: anything not allowed here is refused. No shell at all: even an exact
 # `git status` runs the repository's core.fsmonitor program
 ENGINE_READ_TOOLS: list[str] = ["Read", "Grep", "Glob"]
@@ -22,7 +24,7 @@ def checked(**values: str) -> None:
     as an option or split into more than one: a leading '-', whitespace or a control character. RuntimeError names it.
     Empty values pass: they are left out of the command line."""
     for name, value in values.items():
-        v = str(value or "")
+        v = str(value)
         if v and (v.startswith("-") or any(c.isspace() or not c.isprintable() for c in v)):
             raise RuntimeError(f"{name} {v[:60]!r} is not a plain value (no leading '-', spaces or control characters)")
 
@@ -77,6 +79,29 @@ def add_structured(info: dict[str, Any], text: str, json_schema: dict[str, Any] 
         info["structured_output"] = value
 
 
+def add_usage(info: dict[str, Any], usage: Any, *, pi: bool = False) -> None:
+    """Sum per-message counters, keeping cached and reasoning tokens separate."""
+    if not isinstance(usage, dict):
+        return
+    fields = {
+        "input_tokens": ("input",) if pi else ("input_tokens",),
+        "cached_input_tokens": ("cacheRead",) if pi else ("cache_read_input_tokens", "cached_input_tokens"),
+        "cache_write_input_tokens": ("cacheWrite",)
+        if pi
+        else ("cache_creation_input_tokens", "cache_write_input_tokens"),
+        "output_tokens": ("output",) if pi else ("output_tokens",),
+        "reasoning_output_tokens": ("reasoning",)
+        if pi
+        else ("reasoning_output_tokens", "reasoning_tokens", "thinking_tokens"),
+    }
+    for key, aliases in fields.items():
+        for alias in aliases:
+            if alias in usage:
+                totals = info.setdefault("usage", dict.fromkeys(fields, 0))
+                totals[key] += count(usage[alias])
+                break
+
+
 def reply(stdout: str) -> tuple[str, dict[str, Any]]:
     """(final text, info) from `pi -p --mode json` output: the last assistant message's text, the run's cost, and a
     model error (stopReason "error") as the error, read as an account notice when it is one."""
@@ -92,7 +117,10 @@ def reply(stdout: str) -> tuple[str, dict[str, Any]]:
         m = ev.get("message") if isinstance(ev, dict) and ev.get("type") == "message_end" else None
         if not isinstance(m, dict) or m.get("role") != "assistant":
             continue
-        c = ((m.get("usage") or {}).get("cost") or {}).get("total")
+        usage = m.get("usage")
+        add_usage(info, usage, pi=True)
+        prices = usage.get("cost") if isinstance(usage, dict) else None
+        c = prices.get("total") if isinstance(prices, dict) else None
         if isinstance(c, (int, float)):
             cost += float(c)
         if m.get("stopReason") == "error":

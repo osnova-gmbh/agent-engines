@@ -22,6 +22,11 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
@@ -35,8 +40,8 @@ jobs:
         run: ruff format --check .
       - name: mypy
         run: mypy
-      - name: pytest
-        run: pytest
+      - name: Unit, property and offline subprocess tests
+        run: pytest -m "not live_e2e"
       - name: standalone imports under python -I
         run: python -I tests/test_standalone_imports.py
       - name: build
@@ -63,3 +68,21 @@ jobs:
           assert not foreign, foreign
           print('wheel ok:', r.text.splitlines()[0])
           "
+
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -e ".[dev,mutation]"
+      - name: Mutate command-line validation
+        run: |
+          mutmut run --max-children 2 'agent_engines.oneshot.x_checked__mutmut_*'
+          mutmut results --all true | grep 'oneshot.x_checked__mutmut_' | tee results.txt
+          for mutant in $(awk '/survived/ {sub(/:$/, "", $1); print $1}' results.txt); do mutmut show "$mutant"; done
+          awk '$2 != "killed" {exit 1} END {if (!NR) exit 1}' results.txt

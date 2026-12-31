@@ -25,10 +25,12 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "build>=1.2"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "build>=1.2", "hypothesis>=6.110"]
+
+mutation = ["mutmut==3.10.0"]
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "build>=1.2"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "build>=1.2", "hypothesis>=6.110"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/agent_engines"]
@@ -39,6 +41,15 @@ include = ["src/agent_engines", "tests", "README.md", "LICENSE", "pyproject.toml
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+markers = ["live_e2e: opt-in real CLI calls with AGENT_ENGINES_LIVE=1"]
+
+[tool.mutmut]
+source_paths = ["src"]
+only_mutate = [
+    "src/agent_engines/oneshot.py", "src/agent_engines/limits.py", "src/agent_engines/pi.py",
+    "src/agent_engines/claude.py", "src/agent_engines/fixture.py", "src/agent_engines/host.py",
+]
+pytest_add_cli_args_test_selection = ["tests/test_oneshot_drivers.py", "tests/test_security.py", "tests/test_host.py", "tests/test_property_fuzz.py"]
 
 [tool.ruff]
 line-length = 120
