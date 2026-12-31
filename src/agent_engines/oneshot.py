@@ -17,6 +17,16 @@ def thinking(e: str) -> str:
     return {"ultra": "max", "none": "off"}.get(e, e) if e else "low"
 
 
+def checked(**values: str) -> None:
+    """Refuse a value that goes on a command line as an option's value or a positional argument when it could be read
+    as an option or split into more than one: a leading '-', whitespace or a control character. RuntimeError names it.
+    Empty values pass: they are left out of the command line."""
+    for name, value in values.items():
+        v = str(value or "")
+        if v and (v.startswith("-") or any(c.isspace() or not c.isprintable() for c in v)):
+            raise RuntimeError(f"{name} {v[:60]!r} is not a plain value (no leading '-', spaces or control characters)")
+
+
 MESSAGE_MARK = "\n\nThe user's message:\n"  # where the caller's system prompt ends and its message begins
 SCHEMA_NOTE = "\n\nReply with exactly one JSON value that matches this JSON Schema, with nothing before or after it:\n"
 

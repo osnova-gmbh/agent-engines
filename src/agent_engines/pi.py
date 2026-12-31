@@ -12,7 +12,7 @@ from . import limits as recognise
 from . import wording
 from .caps import CAPS
 from .host import AskResult, Completed, Host, Invocation, LocalHost, SessionSpec, ask
-from .oneshot import PI_READ_TOOLS, add_structured, message, thinking
+from .oneshot import PI_READ_TOOLS, add_structured, checked, message, thinking
 
 SIGNATURES = wording.SIGNATURES["pi"]  # the provider's limit wording (wording.py)
 PROGRAM_ENV = ("PI_PROGRAM", "BOARD_PI")  # the environment variables that may name Pi's program, in this order
@@ -41,6 +41,7 @@ class Pi:
         into the message. Pi's print mode keeps no conversation, so a spec that asks to resume one is refused."""
         if spec.session_id:
             raise RuntimeError("pi can't resume a conversation in a one-shot call")
+        checked(model=spec.model, effort=thinking(spec.effort))
         argv = [
             *self.program(host),
             "-p",

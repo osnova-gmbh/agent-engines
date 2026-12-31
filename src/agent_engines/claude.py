@@ -11,7 +11,7 @@ from . import limits as recognise
 from . import wording
 from .caps import CAPS
 from .host import AskResult, Completed, Host, Invocation, LocalHost, SessionSpec, ask
-from .oneshot import ENGINE_READ_TOOLS, add_structured
+from .oneshot import ENGINE_READ_TOOLS, add_structured, checked
 
 SIGNATURES = wording.SIGNATURES["claude"]  # what an account that stops Claude says (wording.py)
 
@@ -61,6 +61,7 @@ class Claude:
         """`claude -p` with the short system prompt (or the spec's own), read-only tools (Read, Grep, Glob), no MCP
         servers, JSON out, the prompt on stdin. A spec with a json_schema gets Claude Code's structured output
         (--json-schema). A spec with a session_id resumes that conversation; else none is saved."""
+        checked(session_id=spec.session_id, model=spec.model)
         exe = host.which("claude")
         if not exe:
             raise RuntimeError("claude was not found on this PC")

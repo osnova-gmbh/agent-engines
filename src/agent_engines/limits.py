@@ -139,10 +139,16 @@ def reset_at(when: str | None, now: float) -> float:
             if date:  # "Dec 10th, 2026 10:40 AM": the day is named
                 month = MONTHS.index(date.group("mon").lower()[:3]) + 1
                 year = int(date.group("year") or day.tm_year)
-                at = time.mktime((year, month, int(date.group("day")), hour, minute, 0, 0, 0, -1))
+                try:
+                    at = time.mktime((year, month, int(date.group("day")), hour, minute, 0, 0, 0, -1))
+                except (ValueError, OverflowError, OSError):
+                    return 0.0  # a date no clock can hold, read from untrusted output: no reset named
                 at = at if at > now else 0.0
             else:
-                at = time.mktime((day.tm_year, day.tm_mon, day.tm_mday, hour, minute, 0, 0, 0, -1))
+                try:
+                    at = time.mktime((day.tm_year, day.tm_mon, day.tm_mday, hour, minute, 0, 0, 0, -1))
+                except (ValueError, OverflowError, OSError):
+                    return 0.0
                 if 0 <= now - at <= JUST_SECS:
                     at = now  # it has only just passed: the limit is over, or will be in a moment
                 elif at <= now:
@@ -159,11 +165,14 @@ def exact(when: str, now: float) -> float:
         y, mo, d = (int(x) for x in iso.group("d").split("-"))
         h, mi = (int(x) for x in iso.group("t").split(":"))
         z = iso.group("z") or ""
-        if z:
-            off = 0 if z == "Z" else (1 if z[0] == "+" else -1) * (int(z[1:3]) * 3600 + int(z[-2:]) * 60)
-            at = float(calendar.timegm((y, mo, d, h, mi, 0, 0, 0, 0)) - off)
-        else:
-            at = time.mktime((y, mo, d, h, mi, 0, 0, 0, -1))
+        try:
+            if z:
+                off = 0 if z == "Z" else (1 if z[0] == "+" else -1) * (int(z[1:3]) * 3600 + int(z[-2:]) * 60)
+                at = float(calendar.timegm((y, mo, d, h, mi, 0, 0, 0, 0)) - off)
+            else:
+                at = time.mktime((y, mo, d, h, mi, 0, 0, 0, -1))
+        except (ValueError, OverflowError, OSError):
+            return 0.0  # a date no clock can hold, read from untrusted output: no reset named
         return float(at) if at > now else 0.0
     if CLOCK.search(when) or CLOCK24.search(when) or DATE.search(when):
         return 0.0  # a time of day: until() reads it as one
