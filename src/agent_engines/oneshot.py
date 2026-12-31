@@ -24,7 +24,7 @@ def checked(**values: str) -> None:
     as an option or split into more than one: a leading '-', whitespace or a control character. RuntimeError names it.
     Empty values pass: they are left out of the command line."""
     for name, value in values.items():
-        v = str(value or "")
+        v = str(value)
         if v and (v.startswith("-") or any(c.isspace() or not c.isprintable() for c in v)):
             raise RuntimeError(f"{name} {v[:60]!r} is not a plain value (no leading '-', spaces or control characters)")
 
@@ -86,7 +86,9 @@ def add_usage(info: dict[str, Any], usage: Any, *, pi: bool = False) -> None:
     fields = {
         "input_tokens": ("input",) if pi else ("input_tokens",),
         "cached_input_tokens": ("cacheRead",) if pi else ("cache_read_input_tokens", "cached_input_tokens"),
-        "cache_write_input_tokens": ("cacheWrite",) if pi else ("cache_creation_input_tokens", "cache_write_input_tokens"),
+        "cache_write_input_tokens": ("cacheWrite",)
+        if pi
+        else ("cache_creation_input_tokens", "cache_write_input_tokens"),
         "output_tokens": ("output",) if pi else ("output_tokens",),
         "reasoning_output_tokens": ("reasoning",)
         if pi

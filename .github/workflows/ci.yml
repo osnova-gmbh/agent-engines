@@ -37,7 +37,7 @@ jobs:
       - name: ruff check
         run: ruff check .
       - name: ruff format --check
-        run: ruff format --diff .
+        run: ruff format --check .
       - name: mypy
         run: mypy
       - name: Unit, property and offline subprocess tests
@@ -85,5 +85,4 @@ jobs:
           mutmut run --max-children 2 'agent_engines.oneshot.x_checked__mutmut_*'
           mutmut results --all true | grep 'oneshot.x_checked__mutmut_' | tee results.txt
           for mutant in $(awk '/survived/ {sub(/:$/, "", $1); print $1}' results.txt); do mutmut show "$mutant"; done
-          grep -E 'checked__mutmut_.*killed' results.txt
-          if grep -E 'checked__mutmut_.*(survived|timeout|no tests)' results.txt; then exit 1; fi
+          awk '$2 != "killed" {exit 1} END {if (!NR) exit 1}' results.txt

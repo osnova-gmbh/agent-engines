@@ -18,7 +18,7 @@ PROGRAM_ENV = ("PI_PROGRAM", "BOARD_PI")  # the environment variables that may n
 
 # npm's cmd-shim ends with an optional scope teardown before the node invocation.
 _SHIM = re.compile(
-    r'(?:endlocal\s*&\s*goto\s+#_undefined_#\s+2>nul\s*\|\|\s*title\s+%comspec%\s*&\s*)?'
+    r"(?:endlocal\s*&\s*goto\s+#_undefined_#\s+2>nul\s*\|\|\s*title\s+%comspec%\s*&\s*)?"
     r'@?(?:node(?:\.exe)?|"%_prog%"|"%~dp0[\\/]node\.exe")\s+'
     r'"(?:%~dp0|%dp0%)[\\/]?([a-z0-9_@.+ /\\-]+\.(?:mjs|cjs|js))"\s+%\*',
     re.I,
@@ -29,6 +29,8 @@ def _shim_target(path: pathlib.Path) -> str:
     """Read the launcher as data. Only pnpm's sibling global store may leave the shim directory."""
     error = "unsafe or missing Pi .cmd/.bat JavaScript target"
     try:
+        if not path.is_file():
+            raise RuntimeError(error)
         with path.open("rb") as stream:
             data = stream.read(65537)
         if len(data) > 65536:

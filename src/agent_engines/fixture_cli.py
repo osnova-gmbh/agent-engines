@@ -645,8 +645,8 @@ def schema_value(schema: dict[str, Any]) -> Any:
         return schema["const"]
     if schema.get("enum"):
         return schema["enum"][0]
-    kind = schema.get("type")
-    if kind == "object" or (kind is None and ("properties" in schema or "required" in schema)):
+    kind = schema.get("type", "")
+    if kind == "object" or (not kind and ("properties" in schema or "required" in schema)):
         properties = schema.get("properties", {})
         keys = sorted(set(properties).union(schema.get("required", [])))
         return {key: schema_value(properties.get(key, {})) for key in keys}

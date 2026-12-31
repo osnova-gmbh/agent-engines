@@ -11,7 +11,12 @@ import pytest
 from agent_engines import LocalHost, SessionSpec, ask, get_driver, pi
 
 ENGINES = ("claude", "codex", "pi", "antigravity")
-SCHEMA = {"type": "object", "properties": {"go": {"type": "boolean"}}, "required": ["go"], "additionalProperties": False}
+SCHEMA = {
+    "type": "object",
+    "properties": {"go": {"type": "boolean"}},
+    "required": ["go"],
+    "additionalProperties": False,
+}
 
 
 def request(engine, cwd, host, schema=SCHEMA):
@@ -105,7 +110,8 @@ def test_shim(tmp_path, launcher, relative):
     prefix = "%~dp0" if launcher == "node" else "%dp0%"
     shim = folder / "pi.bat"
     shim.write_text(f'@echo off\n{launcher}  "{prefix}{relative}" %*\n', encoding="utf-8")
-    host = ScriptHost({"PI_PROGRAM": str(shim)})
+    host = LocalHost({})
+    host.which = lambda program: str(shim) if program == "pi" else sys.executable
     assert pi.ENGINE.program(host) == [sys.executable, str(target)]
 
 
