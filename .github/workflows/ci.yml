@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.13"]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the dev tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: ruff check
+        run: ruff check .
+      - name: ruff format --check
+        run: ruff format --check .
+      - name: mypy
+        run: mypy
+      - name: pytest
+        run: pytest
+      - name: standalone imports under python -I
+        run: python -I tests/test_standalone_imports.py
+      - name: build
+        run: python -m build
+      - name: isolated wheel smoke test
+        run: |
+          python -m venv "$RUNNER_TEMP/smoke"
+          if [ -x "$RUNNER_TEMP/smoke/Scripts/python.exe" ]; then PY="$RUNNER_TEMP/smoke/Scripts/python.exe"; else PY="$RUNNER_TEMP/smoke/bin/python"; fi
+          "$PY" -m pip install --no-deps dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$PY" -I -c "
+          import sys
+          before = set(sys.modules)
+          import agent_engines as ae
+          from agent_engines import SessionSpec, ask, get_driver, LocalHost
+          assert ae.__version__ == '0.1.0', ae.__version__
+          assert sorted(ae.DRIVERS) == ['antigravity', 'claude', 'codex', 'fixture-agent', 'pi'], sorted(ae.DRIVERS)
+          for name in ae.DRIVERS:
+              assert isinstance(get_driver(name), ae.OneShotDriver), name
+          r = ask(get_driver('fixture-agent'), SessionSpec(prompt='Should this go ahead?', cwd='.', timeout=60), LocalHost())
+          assert r.text.startswith('DECISION:'), r
+          foreign = sorted(m for m in set(sys.modules) - before if m.split('.')[0] not in sys.stdlib_module_names
+                           and m.split('.')[0] not in sys.builtin_module_names and not m.startswith(('agent_engines', '__main__')))
+          assert not foreign, foreign
+          print('wheel ok:', r.text.splitlines()[0])
+          "

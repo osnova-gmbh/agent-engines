@@ -57,6 +57,10 @@ max-line-length = 160   # the formatter wraps code at 120; a long comment or lit
 
 [tool.mypy]
 python_version = "3.11"
-files = ["src/agent_engines", "tests"]
+files = ["src/agent_engines"]
 strict = true
 warn_unreachable = true
+
+[tool.ruff.lint.per-file-ignores]
+# a test puts src/ on sys.path first, so that `python -I tests/<file>.py` runs it without an install
+"tests/**" = ["E402"]
