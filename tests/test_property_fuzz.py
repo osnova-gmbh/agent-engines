@@ -20,6 +20,13 @@ def test_structured(value):
     assert oneshot.structured(encoded + " garbage")[1]
 
 
+def test_option_diagnostic():
+    with pytest.raises(RuntimeError) as caught:
+        oneshot.checked(model="-" + "x" * 100)
+    shown = "-" + "x" * 59
+    assert str(caught.value) == f"model {shown!r} is not a plain value (no leading '-', spaces or control characters)"
+
+
 @given(st.text())
 def test_checked(value):
     if value.startswith("-") or any(c.isspace() or not c.isprintable() for c in value):

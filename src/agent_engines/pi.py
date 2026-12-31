@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import pathlib
 import re
+from typing import Any
 
 from . import oneshot, wording
 from .caps import CAPS
@@ -14,7 +15,6 @@ from .oneshot import PI_READ_TOOLS, add_structured, checked, message, thinking
 
 SIGNATURES = wording.SIGNATURES["pi"]  # the provider's limit wording (wording.py)
 PROGRAM_ENV = ("PI_PROGRAM", "BOARD_PI")  # the environment variables that may name Pi's program, in this order
-
 
 # npm's cmd-shim ends with an optional scope teardown before the node invocation.
 _SHIM = re.compile(
