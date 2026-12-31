@@ -57,7 +57,7 @@ def facts_of(argv: list[Any], cfg: dict[str, Any] | None = None, *, claude_exe: 
         }
     a = [str(x) for x in (cfg.get("argv") or argv or [])]
     exe = pathlib.PurePath(a[0]).name.lower() if a else ""
-    if engine == FIXTURE or (not engine and any("fixture_agent" in x for x in a)):
+    if engine == FIXTURE or (not engine and any("fixture_agent" in x or "fixture_cli" in x for x in a)):
         return {
             "engine": FIXTURE,
             "model": flag(a, "--model") or "fixture-mixed",

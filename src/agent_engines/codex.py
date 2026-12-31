@@ -56,8 +56,8 @@ class Codex:
         return Invocation(argv, spec.cwd, stdin=stdin, timeout=spec.timeout)
 
     def reply(self, spec: SessionSpec, done: Completed) -> AskResult:
-        """The reply from `codex exec --json`: the last agent message, the turn's token use and cost, the session id,
-        and a usage limit or an account notice as the error."""
+        """The reply from `codex exec --json`: the last agent message, the turn's token use and cost, and a usage
+        limit or an account notice as the error."""
         final = ""
         info: dict[str, Any] = {}
         failed = ""  # why the turn failed, when Codex said so (turn.failed)

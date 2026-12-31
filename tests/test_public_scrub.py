@@ -70,15 +70,15 @@ def digest(word: str) -> str:
     return hashlib.sha256(word.encode()).hexdigest()[:16]
 
 
-def leaks(text: str) -> list[str]:
-    """What in the text one of the checks names, as 'what: match'."""
+def leaks(text: str, providers: frozenset[str] = PROVIDERS) -> list[str]:
+    """What in the text one of the checks names, as 'what: match'. providers: the digests of the names to refuse."""
     found = []
     for n, line in enumerate(text.splitlines(), 1):
         for what, rx in CHECKS.items():
             m = rx.search(line)
             if m:
                 found.append(f"{n}: {what}: {m.group(0)!r}")
-        found += [f"{n}: a hosting provider's name" for w in WORD.findall(line.lower()) if digest(w) in PROVIDERS]
+        found += [f"{n}: a hosting provider's name" for w in WORD.findall(line.lower()) if digest(w) in providers]
     return found
 
 
@@ -113,8 +113,11 @@ class TheRepositoryIsScrubbed(unittest.TestCase):
             CHECKS["a user's home folder on Windows"].search("C:" + "\\" + "Users" + "\\" + "person\\.codex")
         )
         self.assertFalse(CHECKS["an e-mail address"].search("someone@" + "example.com"))
-        self.assertTrue(leaks("deployed on " + "Hetz" + "ner today"))
+        stand_in = frozenset({digest("zzqhostco")})  # a made-up provider name, checked through its digest only
+        self.assertTrue(leaks("deployed on ZZQHostCo today", stand_in))
+        self.assertFalse(leaks("deployed on ZZQHostCo today"))
         self.assertFalse(leaks("a plain sentence about agents"))
+        self.assertTrue(all(len(d) == 16 for d in PROVIDERS))
 
 
 if __name__ == "__main__":
