@@ -11,7 +11,7 @@ from . import limits as recognise
 from . import wording
 from .caps import CAPS
 from .host import AskResult, Completed, Host, Invocation, LocalHost, SessionSpec, ask
-from .oneshot import add_structured, message
+from .oneshot import add_structured, checked, message
 from .text import usage_limit_at
 
 SIGNATURES = wording.SIGNATURES["codex"]  # what an account that stops Codex says (wording.py)
@@ -34,6 +34,7 @@ class Codex:
     def invocation(self, spec: SessionSpec, host: Host) -> Invocation:
         """`codex exec --json` in Codex's read-only sandbox, no saved session, the prompt on stdin ("-"). A spec without
         a model leaves Codex its own. A spec with a session_id resumes that session, still read-only."""
+        checked(session_id=spec.session_id, model=spec.model)
         exe = host.which("codex")
         if not exe:
             raise RuntimeError("codex was not found on this PC")

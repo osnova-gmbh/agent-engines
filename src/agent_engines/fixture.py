@@ -13,7 +13,7 @@ from . import limits as recognise
 from . import wording
 from .caps import CAPS
 from .host import AskResult, Completed, Host, Invocation, LocalHost, SessionSpec, ask
-from .oneshot import add_structured, message
+from .oneshot import add_structured, checked, message
 
 DEFAULT_MODEL = "fixture-mixed"
 SCRIPT = pathlib.Path(__file__).resolve().parent / "fixture_cli.py"  # the CLI this package ships
@@ -32,6 +32,7 @@ class FixtureAgent:
         if not SCRIPT.is_file():
             raise RuntimeError("fixture_cli.py was not found")
         decision = str(spec.env.get(DECISION_ENV) or host.environment().get(DECISION_ENV) or "auto").strip().lower()
+        checked(model=spec.model, effort=spec.effort, decision=decision)
         argv = [
             sys.executable,
             "-I",

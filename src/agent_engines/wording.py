@@ -16,7 +16,9 @@ _AGY_LIMIT = r"\bexhausted\s+(?:your|the)\s+quota\b|\bout\s+of\s+quota\b"
 NOTICE = re.compile("(?i)" + _CLAUDE_LIMIT + "|" + _AGY_LIMIT)
 
 # Codex: "... You've hit your usage limit ... try again at Dec 10th, 2026 10:40 AM." The time of that sentence.
-CODEX_TRY_AGAIN = re.compile(r"usage limit[^\"]*?try again at ([A-Z][a-z]{2} \d+\w*, \d{4} \d+:\d+ [AP]M)")
+CODEX_TRY_AGAIN = re.compile(
+    r"usage limit[^\"]*?try again at ([A-Z][a-z]{2} \d{1,2}(?:st|nd|rd|th)?, \d{4} \d{1,2}:\d{2} [AP]M)"
+)
 # an engine's call output that says it stopped on the account's limit, when it names no time (the one-shot calls read these)
 SAYS_LIMIT = re.compile(r"(?i)usage limit|limit reached|rate limit")
 SAYS_USAGE_LIMIT = re.compile(r"(?i)usage limit")

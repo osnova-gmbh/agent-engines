@@ -46,10 +46,12 @@ DENY: dict[str, Callable[[str], dict[str, Any]]] = {
 }
 
 # the program's path and sha256 follow the code as arguments; the program itself runs only when the bytes match
+# Until the check's own code runs, any error (missing arguments, a file that can't be read or vanishes) answers as a
+# changed copy does: sys.excepthook prints that answer and ends the process, so the launcher fails closed.
 CHECKED = (
-    "import hashlib,json,pathlib,sys;p,w=sys.argv[1:3];q=pathlib.Path(p);"
+    "import hashlib,json,os,pathlib,sys;sys.excepthook=lambda *e:(ON_FAIL);p,w=sys.argv[1:3];q=pathlib.Path(p);"
     "b=q.read_bytes() if q.is_file() else b'';sys.argv=[p]+sys.argv[3:];"
-    "hashlib.sha256(b).hexdigest()==w or (ON_CHANGE);"
+    "hashlib.sha256(b).hexdigest()==w or (ON_CHANGE);sys.excepthook=sys.__excepthook__;"
     "exec(compile(b,p,'exec'),{'__name__':'__main__','__file__':p})"
 )
 
@@ -59,7 +61,8 @@ def launcher(kind: str) -> str:
     # the answer as Python code that prints it. repr() writes it with single quotes; a reason with an apostrophe would
     # get double quotes, so the reasons of agy and Codex (read as one command line) have none (tests/test_engine_gate.py)
     obj = repr(DENY[kind](CHANGED[kind]))
-    return CHECKED.replace("ON_CHANGE", f"sys.stdout.write(json.dumps({obj})),sys.exit(0)")
+    on_fail = f"sys.stdout.write(json.dumps({obj})),sys.stdout.flush(),os._exit(0)"
+    return CHECKED.replace("ON_FAIL", on_fail).replace("ON_CHANGE", f"sys.stdout.write(json.dumps({obj})),sys.exit(0)")
 
 
 # the launchers the board hands out, one per engine kind (agents.py and the drivers read these)

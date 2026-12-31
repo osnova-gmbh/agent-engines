@@ -14,9 +14,10 @@ from typing import Any
 from . import limits as recognise
 from . import wording
 from .caps import CAPS
+from .cloudreceipts import linked
 from .git import GIT_SAFE
 from .host import AskResult, Completed, Host, Invocation, LocalHost, SessionSpec, ask
-from .oneshot import add_structured, message
+from .oneshot import add_structured, checked, message
 
 EFFORT = {"low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "ultra": "max", "max": "max"}
 MODEL_EFFORT = re.compile(r"-(?:none|low|medium|high|xhigh|max)$")
@@ -66,10 +67,18 @@ def _trusted_gitdir(dotgit: pathlib.Path, gdir: pathlib.Path) -> str:
     """What the folder a .git file names is, when git itself made it so: "worktree" when it is <common>/worktrees/<name>
     and its own gitdir file names this .git file back; "submodule" when it is inside the .git/modules folder of a
     repository above this one; '' for anything else (a .git file anybody can write must not open an unrelated folder)."""
-    if not gdir.is_dir():
+    if not gdir.is_dir() or linked(gdir):
         return ""
     back = gdir / "gitdir"
-    if gdir.parent.name == "worktrees" and back.is_file():
+    # git keeps a worktree's folder in <repository>/.git/worktrees/<name>: a worktrees/<name> folder anywhere else (one
+    # inside the repository's own files, say) would grant its parent, the repository root, to every read
+    if (
+        gdir.parent.name == "worktrees"
+        and gdir.parent.parent.name == ".git"
+        and not linked(gdir.parent)
+        and not linked(gdir.parent.parent)
+        and back.is_file()
+    ):
         try:
             named = pathlib.Path(back.read_text(encoding="utf-8", errors="replace").strip())
             named = named if named.is_absolute() else gdir / named  # worktree.useRelativePaths
@@ -80,7 +89,12 @@ def _trusted_gitdir(dotgit: pathlib.Path, gdir: pathlib.Path) -> str:
     for above in dotgit.parent.parents:
         modules = above / ".git" / "modules"
         try:
-            if modules.is_dir() and not (above / ".git").is_symlink() and gdir.is_relative_to(modules.resolve()):
+            if (
+                modules.is_dir()
+                and not linked(above / ".git")  # a symlink, junction or reparse point that points elsewhere: no grant
+                and not linked(modules)
+                and gdir.is_relative_to(modules.resolve())
+            ):
                 return "submodule"
         except OSError:
             continue
@@ -103,9 +117,9 @@ def _git_read_targets(cwd: str) -> tuple[list[str], list[str]]:
     dirs: list[str] = []
     for parent in (here, *here.parents):
         dotgit = parent / ".git"
+        if (dotgit.is_dir() or dotgit.is_file()) and linked(dotgit):
+            break  # a .git folder or file that is a symlink, junction or reparse point: no grant
         if dotgit.is_dir():
-            if dotgit.is_symlink():
-                break  # a .git folder that points elsewhere: no grant
             try:
                 dirs.append(str(dotgit.resolve()).replace("\\", "/"))
             except OSError:
@@ -176,6 +190,7 @@ class Antigravity:
     def invocation(self, spec: SessionSpec, host: Host) -> Invocation:
         """One headless agy stream-json turn with read-only permissions, the prompt as one user line on stdin. A spec
         with a session_id resumes that conversation; a spec without a model leaves agy its own model and effort."""
+        checked(session_id=spec.session_id, model=spec.model)
         exe = host.which("agy")
         if not exe:
             raise RuntimeError("agy (the Antigravity CLI) was not found on this PC")
