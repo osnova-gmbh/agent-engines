@@ -194,6 +194,15 @@ class EveryDriverKeepsTheProtocol(Base):
                 self.assertIn("timed out", res.info["error"])
 
 
+EXPECTED_USAGE = {
+    "input_tokens": 1,
+    "cached_input_tokens": 2,
+    "cache_write_input_tokens": 3,
+    "output_tokens": 4,
+    "reasoning_output_tokens": 5,
+}
+
+
 class ClaudeOneShot(Base):
     d = claude.ENGINE
 
@@ -231,6 +240,22 @@ class ClaudeOneShot(Base):
         self.assertEqual(res.text, "")
         self.assertEqual(res.info["error"], "usage limit")
         self.assertEqual(res.info["usage_limit"], "4:30am (Europe/Berlin)")
+
+    def test_usage_and_failure(self):
+        usage = {
+            "input_tokens": 1,
+            "cache_read_input_tokens": 2,
+            "cache_creation_input_tokens": 3,
+            "output_tokens": 4,
+            "reasoning_tokens": 5,
+        }
+        out = {"usage": usage, "errors": ["Bad model"], "structured_output": {"go": True}}
+        result = self.d.reply(self.spec(json_schema=SCHEMA), Completed(1, jl(out)))
+        self.assertEqual(result.text, "")
+        self.assertNotIn("structured_output", result.info)
+        self.assertEqual(result.info["usage"], EXPECTED_USAGE)
+        self.assertEqual(result.info["error"], "Bad model")
+        self.assertEqual(self.d.reply(self.spec(), Completed(1, "")).info["error"], "claude exited with code 1")
 
     def test_limit_on_stderr(self):
         res = self.d.reply(self.spec(), Completed(1, "", "Claude usage limit reached"))
@@ -339,6 +364,12 @@ class PiOneShot(Base):
         self.assertIn("--no-extensions", a)
         self.assertIn("--no-skills", a)
         self.assertEqual(a[a.index("--thinking") + 1], "max")
+
+    def test_sum_usage(self):
+        event = pi_message("ok")
+        event["message"]["usage"] = {"input": 1, "cacheRead": 2, "cacheWrite": 3, "output": 4, "reasoning": 5}
+        result = self.d.reply(self.spec(), Completed(0, jl(event, event)))
+        self.assertEqual(result.info["usage"], {k: 2 * v for k, v in EXPECTED_USAGE.items()})
 
     def test_board_pi_cli_js_starts_with_node(self):
         script = str(TOOLS / "pi" / "cli.js")
