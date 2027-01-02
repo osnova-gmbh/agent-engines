@@ -1,0 +1,3 @@
+# Default owners: every change to main needs one approval from a code owner (ruleset "main: code-owner review").
+# Two owners so an agent PR opened as one of them can be approved by the other (GitHub forbids self-approval).
+* @dhosno @ai-enterpriseai
